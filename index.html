@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Wind Turbine Power Simulator</title>
+  <script src="https://cdn.plot.ly/plotly-latest.min.js"></script>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      margin: 0;
+      padding: 0;
+      background-color: #f4f4f4;
+    }
+
+    header {
+      background-color: #004466;
+      color: white;
+      padding: 20px;
+      text-align: center;
+    }
+
+    section {
+      padding: 20px;
+      max-width: 900px;
+      margin: auto;
+      background-color: white;
+      box-shadow: 0 0 10px rgba(0, 0, 0, 0.1);
+    }
+
+    .input-block {
+      margin: 15px 0;
+    }
+
+    label {
+      font-weight: bold;
+    }
+
+    input[type="range"],
+    input[type="number"] {
+      width: 100%;
+    }
+
+    .output {
+      font-size: 16px;
+      margin-top: 5px;
+      color: #333;
+    }
+
+    button {
+      padding: 10px 20px;
+      background-color: #004466;
+      color: white;
+      border: none;
+      border-radius: 5px;
+      cursor: pointer;
+      margin-top: 15px;
+    }
+
+    #chart,
+    #review,
+    #downloadBtn {
+      margin-top: 25px;
+    }
+
+    .upload-box {
+      margin-top: 30px;
+      border: 1px dashed #aaa;
+      padding: 20px;
+      background-color: #fafafa;
+      text-align: center;
+    }
+
+    .warning {
+      color: red;
+      font-weight: bold;
+      margin-top: 10px;
+    }
+  </style>
+</head>
+
+<body>
+  <header>
+    <h1>🌬️ Wind Turbine Power Simulator</h1>
+    <p>Calculate and visualize power output with your inputs</p>
+  </header>
+
+  <section>
+    <h2>Enter Parameters</h2>
+
+    <!-- Wind Speed -->
+    <div class="input-block">
+      <label for="windSpeed">🌪️ Wind Speed (m/s):</label>
+      <input type="range" id="windSpeed" min="1" max="25" step="1" value="10" oninput="syncInput('windSpeed')">
+      <input type="number" id="windSpeedInput" min="1" max="25" value="10" oninput="syncSlider('windSpeed')">
+    </div>
+
+    <!-- Cp -->
+    <div class="input-block">
+      <label for="cp">⚙️ Power Coefficient (Cp):</label>
+      <input type="range" id="cp" min="0.1" max="0.6" step="0.01" value="0.4" oninput="syncInput('cp')">
+      <input type="number" id="cpInput" min="0.1" max="0.6" step="0.01" value="0.4" oninput="syncSlider('cp')">
+    </div>
+
+    <!-- Radius -->
+    <div class="input-block">
+      <label for="radius">🌀 Blade Radius (m):</label>
+      <input type="range" id="radius" min="1" max="20" step="1" value="5" oninput="syncInput('radius')">
+      <input type="number" id="radiusInput" min="1" max="20" value="5" oninput="syncSlider('radius')">
+    </div>
+
+    <button onclick="submitSimulation()">Submit</button>
+
+    <div id="review"></div>
+    <div id="chart"></div>
+    <button id="downloadBtn" style="display:none" onclick="downloadResults()">📥 Download Results</button>
+
+    <div class="upload-box">
+      <h3>📂 Upload CSV or Excel File (optional)</h3>
+      <input type="file" id="fileUpload" accept=".csv,.xlsx,.xls" />
+      <div class="warning" id="uploadWarning"></div>
+    </div>
+  </section>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.17.0/xlsx.full.min.js"></script>
+  <script>
+    let resultData = [];
+
+    function syncInput(id) {
+      document.getElementById(id + "Input").value = document.getElementById(id).value;
+    }
+
+    function syncSlider(id) {
+      document.getElementById(id).value = document.getElementById(id + "Input").value;
+    }
+
+    function submitSimulation() {
+      const windSpeed = parseFloat(document.getElementById("windSpeed").value);
+      const cp = parseFloat(document.getElementById("cp").value);
+      const radius = parseFloat(document.getElementById("radius").value);
+
+      const airDensity = 1.225;
+      const sweptArea = Math.PI * radius * radius;
+
+      const speeds = [];
+      const powers = [];
+      resultData = [["Wind Speed (m/s)", "Power Output (kW)"]];
+
+      for (let v = 1; v <= 25; v++) {
+        const power = 0.5 * airDensity * sweptArea * Math.pow(v, 3) * cp / 1000;
+        speeds.push(v);
+        powers.push(power.toFixed(2));
+        resultData.push([v, power.toFixed(2)]);
+      }
+
+      Plotly.newPlot("chart", [{
+        x: speeds,
+        y: powers,
+        mode: 'lines+markers',
+        name: 'Power Output (kW)',
+        line: { shape: 'spline' }
+      }], {
+        title: 'Estimated Wind Turbine Power Output',
+        xaxis: { title: 'Wind Speed (m/s)' },
+        yaxis: { title: 'Power Output (kW)' }
+      });
+
+      document.getElementById("downloadBtn").style.display = "inline-block";
+
+      const reviewText = `
+        <h3>📊 Review & Suggestion</h3>
+        <p><strong>Wind Speed:</strong> ${windSpeed} m/s – ${windSpeed >= 12 ? "Good" : "May be low for optimal power"}</p>
+        <p><strong>Cp:</strong> ${cp} – ${cp >= 0.45 ? "Very efficient" : "Could be improved"}</p>
+        <p><strong>Blade Radius:</strong> ${radius} m – ${radius >= 10 ? "Large turbine, good capacity" : "Small turbine, moderate output"}</p>
+      `;
+      document.getElementById("review").innerHTML = reviewText;
+    }
+
+    function downloadResults() {
+      let csvContent = "data:text/csv;charset=utf-8," + resultData.map(e => e.join(",")).join("\n");
+      const encodedUri = encodeURI(csvContent);
+      const link = document.createElement("a");
+      link.setAttribute("href", encodedUri);
+      link.setAttribute("download", "wind_turbine_power_output.csv");
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+    }
+
+    document.getElementById("fileUpload").addEventListener("change", function (event) {
+      const file = event.target.files[0];
+      const warningBox = document.getElementById("uploadWarning");
+
+      if (!file.name.endsWith(".csv") && !file.name.endsWith(".xlsx") && !file.name.endsWith(".xls")) {
+        warningBox.innerText = "⚠️ Invalid file type! Please upload a .csv or Excel (.xlsx/.xls) file.";
+        event.target.value = "";
+        return;
+      } else {
+        warningBox.innerText = "✅ File uploaded: " + file.name;
+      }
+
+      const reader = new FileReader();
+      reader.onload = function (e) {
+        const data = e.target.result;
+        const workbook = XLSX.read(data, { type: 'binary' });
+        const sheet = workbook.Sheets[workbook.SheetNames[0]];
+        const json = XLSX.utils.sheet_to_json(sheet, { header: 1 });
+        console.log("Uploaded data:", json);
+      };
+
+      reader.readAsBinaryString(file);
+    });
+  </script>
+</body>
+
+</html>
